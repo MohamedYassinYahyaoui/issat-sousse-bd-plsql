@@ -1,6 +1,15 @@
 .DS_Store
 Thumbs.db
 *.log
+*.tmp
+*.bak
 .env
 .vscode/
 .idea/
+
+# Unrelated TP files & local course materials
+TP-*
+TP[0-9]*
+*ROUA*
+*.docx
+*.pptx
