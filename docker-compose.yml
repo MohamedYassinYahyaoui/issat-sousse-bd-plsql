@@ -1,0 +1,41 @@
+services:
+  oracle-db:
+    image: gvenzl/oracle-free:23-slim
+    container_name: issat-oracle-db
+    ports:
+      - "1521:1521"
+    environment:
+      ORACLE_PASSWORD: OraclePassword123
+      APP_USER: issat
+      APP_USER_PASSWORD: issat_password
+    volumes:
+      - oracle_data:/opt/oracle/oradata
+      - ./sql:/container-entrypoint-initdb.d:ro
+      - ./tests:/opt/tests:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 15s
+      timeout: 10s
+      retries: 15
+      start_period: 30s
+
+  php-web:
+    build:
+      context: ./docker/php
+    container_name: issat-php-web
+    ports:
+      - "8080:80"
+    environment:
+      ORACLE_HOST: oracle-db
+      ORACLE_PORT: "1521"
+      ORACLE_SERVICE: FREEPDB1
+      ORACLE_USER: issat
+      ORACLE_PASS: issat_password
+    volumes:
+      - ./web:/var/www/html
+    depends_on:
+      oracle-db:
+        condition: service_healthy
+
+volumes:
+  oracle_data:

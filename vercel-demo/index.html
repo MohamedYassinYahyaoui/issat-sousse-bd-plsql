@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ISSAT Sousse — Portail Enseignements &amp; Effectifs (Démo)</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div id="login-view" class="login-wrapper">
+    <div class="login-card">
+        <div class="login-header">
+            <span class="brand-badge">ISSAT Sousse</span>
+            <h1>Gestion des Enseignements &amp; Effectifs</h1>
+            <p>D&eacute;mo interactive &bull; Mod&egrave;le Oracle 23ai &amp; Logique PL/SQL</p>
+        </div>
+        <div class="demo-divider"><span>Choisissez un r&ocirc;le pour explorer le portail</span></div>
+        <div class="demo-roles">
+            <button class="demo-btn" onclick="loginAs('ADMIN')">
+                <span class="role-pill role-admin">ADMIN</span>
+                <strong>Direction / Scolarit&eacute;</strong>
+                <small>Effectifs complets, Planification PL/SQL, Conflits &amp; Audit</small>
+            </button>
+            <button class="demo-btn" onclick="loginAs('ENSEIGNANT')">
+                <span class="role-pill role-enseignant">ENSEIGNANT</span>
+                <strong>Dr. Omar HADDAD</strong>
+                <small>Planning personnel, Charge horaire, Salles &amp; Stats</small>
+            </button>
+            <button class="demo-btn" onclick="loginAs('ETUDIANT')">
+                <span class="role-pill role-etudiant">ETUDIANT</span>
+                <strong>Yassin (LSI-A2-G1)</strong>
+                <small>Emploi du temps du groupe, Modules &amp; Aper&ccedil;u ISSAT</small>
+            </button>
+        </div>
+    </div>
+</div>
+
+<div id="app-view" style="display:none;">
+    <header class="topbar">
+        <div class="topbar-brand">
+            <span class="brand-badge">ISSAT Sousse</span>
+            <span class="brand-sub">Portail Enseignements &amp; Effectifs (D&eacute;mo Vercel)</span>
+        </div>
+        <nav class="topbar-nav">
+            <a href="#" id="nav-dashboard" class="active" onclick="showTab('dashboard');return false;">Tableau de bord</a>
+            <a href="#" id="nav-planning" onclick="showTab('planning');return false;">Plannings</a>
+            <a href="#" id="nav-seances" style="display:none;" onclick="showTab('seances');return false;">Planifier (PL/SQL)</a>
+        </nav>
+        <div class="topbar-user">
+            <span id="user-role-pill" class="role-pill"></span>
+            <span id="user-name" class="user-name"></span>
+            <button class="btn btn-ghost btn-sm" onclick="logout()">Changer de r&ocirc;le</button>
+        </div>
+    </header>
+
+    <main class="container">
+        <div id="tab-dashboard">
+            <section class="page-header">
+                <div>
+                    <h1>Tableau de bord — ISSAT Sousse</h1>
+                    <p>Effectifs de l'institut par cycle, section (fili&egrave;re) et niveau &bull; Vue <strong id="role-title"></strong></p>
+                </div>
+                <button id="btn-go-plan" class="btn btn-primary" style="display:none;" onclick="showTab('seances')">+ Planifier une s&eacute;ance (PL/SQL)</button>
+            </section>
+
+            <section class="kpi-grid">
+                <div class="kpi-card kpi-accent">
+                    <span class="kpi-label">Total Personnes (ISSAT)</span>
+                    <strong class="kpi-value" id="kpi-total">202</strong>
+                    <small>&Eacute;tudiants + Enseignants actifs</small>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-label">&Eacute;tudiants Inscrits</span>
+                    <strong class="kpi-value" id="kpi-etudiants">190</strong>
+                    <small>R&eacute;partis sur 17 groupes</small>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-label">Enseignants</span>
+                    <strong class="kpi-value">12</strong>
+                    <small>9 permanents &bull; 3 vacataires</small>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-label">Fili&egrave;res &amp; Salles</span>
+                    <strong class="kpi-value">8 / 12</strong>
+                    <small id="kpi-seances">13 s&eacute;ances planifi&eacute;es</small>
+                </div>
+            </section>
+
+            <section class="grid-2">
+                <div class="card">
+                    <h2>Effectifs par Cycle (Licence, Pr&eacute;pa, Ing&eacute;nieur, Master)</h2>
+                    <div class="chart-box"><canvas id="cycleChart"></canvas></div>
+                    <table class="data-table compact" id="tbl-cycles"></table>
+                </div>
+                <div class="card">
+                    <h2>Effectifs par Section / Fili&egrave;re</h2>
+                    <div class="chart-box"><canvas id="filiereChart"></canvas></div>
+                    <table class="data-table compact" id="tbl-filieres"></table>
+                </div>
+            </section>
+
+            <section class="card" id="role-specific-panel"></section>
+        </div>
+
+        <div id="tab-planning" style="display:none;">
+            <section class="page-header">
+                <div>
+                    <h1>Plannings Hebdomadaires</h1>
+                    <p>Consultation des s&eacute;ances (CM, TD, TP) par groupe, enseignant, salle ou fili&egrave;re</p>
+                </div>
+            </section>
+            <section class="card">
+                <div class="filter-bar">
+                    <div class="form-group">
+                        <label for="filter-by">Axe de filtrage</label>
+                        <select id="filter-by" onchange="updateFilterOptions()">
+                            <option value="all">Tout l'institut</option>
+                            <option value="groupe">Par Groupe</option>
+                            <option value="ens">Par Enseignant</option>
+                            <option value="salle">Par Salle</option>
+                            <option value="filiere">Par Fili&egrave;re</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="filter-val-wrap" style="display:none;">
+                        <label for="filter-val">S&eacute;lection</label>
+                        <select id="filter-val" onchange="renderPlanning()"></select>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="data-table" id="tbl-planning"></table>
+                </div>
+            </section>
+        </div>
+
+        <div id="tab-seances" style="display:none;">
+            <section class="page-header">
+                <div>
+                    <h1>Planification PL/SQL (Admin)</h1>
+                    <p>Simulation fid&egrave;le de <code>pkg_gestion_enseignements.pr_ajouter_seance</code> et des triggers <code>trg_seance_conflits</code> / <code>trg_seance_capacite_type</code></p>
+                </div>
+            </section>
+            <div id="plsql-feedback"></div>
+            <section class="grid-2">
+                <div class="card">
+                    <h2>Ajouter une s&eacute;ance (<code>pr_ajouter_seance</code>)</h2>
+                    <form onsubmit="addSeance(event)">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Module</label>
+                                <select id="f-mod"></select>
+                            </div>
+                            <div class="form-group">
+                                <label>Type</label>
+                                <select id="f-type" onchange="toggleFormTarget()">
+                                    <option value="TP">TP (Labo / Spec)</option>
+                                    <option value="TD">TD (Groupe)</option>
+                                    <option value="CM">CM (Promotion)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group"><label>Enseignant</label><select id="f-ens"></select></div>
+                            <div class="form-group"><label>Salle</label><select id="f-salle"></select></div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group" id="f-grp-wrap"><label>Groupe (TD/TP)</label><select id="f-grp"></select></div>
+                            <div class="form-group" id="f-niv-wrap" style="display:none;"><label>Niveau (CM)</label><select id="f-niv"></select></div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Jour</label>
+                                <select id="f-jour">
+                                    <option>LUNDI</option><option>MARDI</option><option>MERCREDI</option>
+                                    <option>JEUDI</option><option>VENDREDI</option><option>SAMEDI</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Cr&eacute;neau</label>
+                                <select id="f-slot">
+                                    <option value="510-600">08:30 - 10:00</option>
+                                    <option value="615-705">10:15 - 11:45</option>
+                                    <option value="780-870">13:00 - 14:30</option>
+                                    <option value="885-975">14:45 - 16:15</option>
+                                </select>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Planifier via PL/SQL</button>
+                    </form>
+                </div>
+                <div class="card">
+                    <h2>Journal d'Audit (<code>trg_seance_audit</code>)</h2>
+                    <table class="data-table compact" id="tbl-audit"></table>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <footer class="footer">
+        ISSAT Sousse &bull; LSI-A2 &bull; Ing&eacute;nierie de Bases de Donn&eacute;es (Oracle 23ai PL/SQL &amp; PHP OCI8)
+    </footer>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
